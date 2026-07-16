@@ -1,0 +1,6 @@
+{
+  "algorithm": "DQN",
+  "seed": 0,
+  "path": "results/models/DQN/DQN_seed0/final_model.zip",
+  "mean_reward": 13.336378527868323
+}

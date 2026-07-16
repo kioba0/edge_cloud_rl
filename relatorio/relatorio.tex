@@ -1,0 +1,210 @@
+\documentclass[
+  12pt,
+  a4paper,
+  brazil,
+  article,
+  oneside,
+  sumario=tradicional
+]{abntex2}
+
+% -------------------------------------------------------------------
+% PACOTES E IDENTIDADE VISUAL — mesma base do Trabalho 3
+% -------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{mathptmx}
+\usepackage[top=3cm,bottom=2cm,left=3cm,right=2cm]{geometry}
+\usepackage{setspace}
+\usepackage{indentfirst}
+\setlength{\parindent}{1.25cm}
+
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\renewcommand{\arraystretch}{1.35}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue!65!black,
+  pdftitle={Aprendizagem por Reforço para Escalonamento de Tarefas em Edge/Cloud},
+  pdfauthor={Caio Melo; Gabriel Rodrigues; Luiz Vinícius; Luiza Limoeiro}
+}
+\OnehalfSpacing
+
+\begin{document}
+
+% -------------------------------------------------------------------
+% CAPA — identidade visual do relatório do Trabalho 3
+% -------------------------------------------------------------------
+\thispagestyle{empty}
+\begin{center}
+{\large\bfseries DISCIPLINA DE INTELIGÊNCIA ARTIFICIAL}\\[0.2cm]
+{\normalsize Prof. Marco Simões}\\[2.5cm]
+
+{\LARGE\bfseries Trabalho 4 — Aprendizagem por Reforço}\\[0.4cm]
+{\large Grupo 3: Escalonamento de Tarefas em Edge/Cloud}\\[2.5cm]
+
+{\Large\bfseries Aprendizagem por Reforço para Escalonamento de Tarefas em Edge/Cloud}\\[0.5cm]
+{\normalsize Ambiente Gymnasium, Agentes PPO/A2C/DQN e Análise Experimental}\\[3cm]
+
+{\large Grupo 3}\\[0.3cm]
+{\normalsize
+Caio Melo\
+Gabriel Rodrigues\
+Luiz Vinícius\
+Luiza Limoeiro
+}\\[2.5cm]
+
+{\normalsize Julho de 2026}
+\end{center}
+\clearpage
+
+% -------------------------------------------------------------------
+% RESUMOS
+% -------------------------------------------------------------------
+\begin{resumo}
+Este trabalho modela o escalonamento de tarefas em edge/cloud como um processo de decisão sequencial. Um ambiente próprio compatível com Gymnasium simula tarefas com prioridade e prazo, fila limitada, carga local, energia, latência e preço de nuvem variáveis. PPO, A2C e DQN foram treinados em cinco sementes e comparados com quatro baselines. O DQN obteve o melhor retorno canônico (12,73 $\pm$ 0,34 entre sementes), 15,2\% acima da melhor baseline. Experimentos de reward shaping demonstraram o compromisso entre cumprimento de prazo e custo.
+
+\vspace{\onelineskip}
+\noindent\textbf{Palavras-chave}: aprendizagem por reforço; escalonamento de tarefas; edge computing; cloud computing; Gymnasium.
+\end{resumo}
+
+\begin{resumo}[Abstract]
+\begin{otherlanguage*}{english}
+This work models edge/cloud task scheduling as a sequential decision-making process. A custom Gymnasium-compatible environment simulates prioritized tasks with deadlines, limited queues, local load, energy constraints, and variable cloud latency and price. PPO, A2C, and DQN were trained with five seeds and compared against four baselines. DQN achieved the best canonical return (12.73 $\pm$ 0.34 across seeds), outperforming the strongest baseline by 15.2\%. Reward-shaping experiments exposed the trade-off between deadline compliance and monetary cost.
+
+\vspace{\onelineskip}
+\noindent\textbf{Keywords}: reinforcement learning; task scheduling; edge computing; cloud computing; Gymnasium.
+\end{otherlanguage*}
+\end{resumo}
+
+% -------------------------------------------------------------------
+% SUMÁRIO
+% -------------------------------------------------------------------
+\pdfbookmark[0]{\contentsname}{toc}
+\tableofcontents*
+\cleardoublepage
+\section{Descrição do problema}
+Sistemas edge/cloud recebem tarefas continuamente e precisam decidir entre execução local, envio à nuvem, adiamento e descarte. A execução local evita custo monetário, mas consome energia e sofre com carga acumulada; a nuvem preserva recursos locais, porém adiciona latência e custo. Adiar pode permitir melhores condições futuras, mas reduz o prazo disponível. A decisão atual altera fila, recursos e oportunidades futuras.
+
+\section{Por que Aprendizagem por Reforço}
+O problema não possui rótulo independente para cada decisão: a qualidade depende do retorno acumulado e da evolução do sistema. Há estocasticidade nas chegadas e na nuvem, restrições de energia e fila, múltiplos objetivos e conflito entre curto e longo prazo. Esses fatores caracterizam um MDP aproximado e justificam aprender uma política pela interação.
+
+\section{Modelagem do ambiente}
+\subsection{Estado observado}
+A observação é um vetor contínuo normalizado em $[0,1]$ com 12 elementos: tamanho, complexidade, prazo e prioridade da tarefa; ocupação e urgência média da fila; CPU, memória e energia locais; latência e custo da nuvem; e horário. O vetor oferece à política as variáveis que governam a transição e os custos, embora resuma a fila por agregados.
+
+\subsection{Ações}
+O espaço discreto contém: (0) processar localmente; (1) enviar à nuvem; (2) adiar, retornando a tarefa à fila; e (3) descartar. A política decide uma ação por passo.
+
+\subsection{Recompensa}
+A recompensa de uma tarefa executada combina um termo de prazo ponderado pela prioridade e penalidades normalizadas de custo e energia:
+\[
+R_t=w_lR_{\mathrm{prazo}}-w_cC_{\mathrm{nuvem}}-w_eE_{\mathrm{local}}+P_{\mathrm{descarte}}+P_{\mathrm{expiracao}}+P_{\mathrm{overflow}}.
+\]
+Cumprir o prazo produz ganho entre 0,5 e 1,0 conforme a prioridade; atraso produz penalidade limitada e proporcional à prioridade. Adiar custa 0,1. Descarte, expiração, overflow e esgotamento de energia recebem penalidades explícitas. Todos os componentes são publicados no campo \texttt{info}, permitindo auditar o retorno.
+
+\subsection{Episódios e término}
+Cada episódio possui no máximo 200 decisões. A energia abaixo de 5\% causa término antecipado e penalidade; alcançar 200 passos causa truncamento. Os workloads uniforme, em rajadas e periódico são sorteados por episódio. Definimos sucesso operacional como não esgotar energia, cumprir ao menos 70\% dos prazos e perder no máximo 20\% das tarefas tratadas.
+
+\section{Implementação Gymnasium}
+O ambiente, implementado segundo o contrato descrito na documentação do Gymnasium, possui \texttt{observation\_space}, \texttt{action\_space}, \texttt{reset}, \texttt{step} e renderização textual. \texttt{reset(seed)} controla toda a dinâmica estocástica. IDs de episódios não são necessários, mas sementes e trajetórias são preservadas na avaliação. O \texttt{check\_env} foi executado e sete testes cobrem contrato, determinismo, ações, recompensa, truncamento e renderização.
+
+\section{Agentes e baselines}
+PPO e A2C representam métodos ator-crítico; DQN aproxima valores de ação e utiliza replay e exploração epsilon-greedy, conforme a taxonomia de Sutton e Barto (2018). Todos usam redes de duas camadas de 128 unidades, $\gamma=0,99$ e hiperparâmetros documentados no código. As baselines são: aleatória, sempre local/FIFO, sempre nuvem e gulosa baseada em energia, CPU, custo, prazo e prioridade.
+
+\section{Protocolo experimental}
+Foram usadas as sementes de treino 0, 42, 123, 256 e 999. Cada modelo treinou por 100.000 timesteps, com avaliações intermediárias a cada 5.000. A avaliação comparativa usou os mesmos 20 cenários não vistos no treino, sementes 10000--10019, para todas as políticas. Após selecionar o DQN, uma validação final independente usou as sementes 20000--20019, sem novo ajuste. O experimento principal comparou PPO, A2C e DQN com pesos balanceados $(0,4;0,3;0,3)$. O melhor algoritmo foi então treinado com foco em latência $(0,7;0,15;0,15)$ e custo $(0,15;0,7;0,15)$. O balanceado foi reutilizado, totalizando 25 treinos. Políticas com pesos diferentes foram comparadas sob recompensa canônica balanceada.
+
+\section{Resultados}
+\begin{table}[H]\centering
+\caption{Resultados finais em sementes não vistas.}
+\begin{tabular}{lrrr}
+\toprule
+Política & Recompensa & DP entre treinos & Taxa de prazos \\
+\midrule
+FIFO/Local & 11,05 & -- & 61,4\% \\
+PPO & 11,90 & 0,40 & 63,3\% \\
+A2C & 11,51 & 0,42 & 62,9\% \\
+DQN & \textbf{12,73} & \textbf{0,34} & \textbf{66,7\%} \\
+DQN foco latência & 10,13 & 1,15 & 71,6\% \\
+DQN foco custo & 10,70 & 0,64 & 61,1\% \\
+\bottomrule
+\end{tabular}
+\fonte{Elaboração própria (2026).}
+\end{table}
+
+O DQN superou a melhor baseline em 15,2\%. PPO e A2C também a superaram, respectivamente, em 7,7\% e 4,1\%. O coeficiente de variação do DQN foi 2,7\%, indicando estabilidade entre sementes. O desvio da FIFO entre episódios foi 5,24; ele não aparece como DP entre treinos porque a baseline não é treinada.
+
+\begin{figure}[H]
+\centering
+\caption{Curva média de recompensa durante o treinamento}
+\includegraphics[width=0.95\textwidth]{../results/plots/learning_curves_exp1_algorithms.png}
+\fonte{Média móvel e intervalo de confiança entre cinco sementes; elaboração própria (2026).}
+\end{figure}
+
+As curvas mostram a evolução da recompensa observada durante o treino e sua variabilidade entre sementes. Elas complementam a avaliação final, realizada separadamente em cenários comuns e não vistos durante o treinamento.
+
+\begin{figure}[H]
+\centering
+\caption{Distribuições reais de recompensa por episódio}
+\includegraphics[width=0.95\textwidth]{../results/plots/algorithm_comparison.png}
+\fonte{Elaboração própria (2026).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\caption{Efeito do reward shaping sob avaliação comum}
+\includegraphics[width=0.95\textwidth]{../results/plots/reward_shaping_comparison.png}
+\fonte{Elaboração própria (2026).}
+\end{figure}
+
+O foco em latência aumentou o uso médio de nuvem de 11,9\% para 39,6\% e elevou a taxa de prazos de 66,7\% para 71,6\%, mas o custo médio subiu de 1,78 para 6,58. O foco em custo concentrou 96,3\% das ações em execução local e reduziu o custo para 0,075, com menor retorno canônico.
+
+\section{Análise de episódios e falhas}
+Nos três sucessos selecionados, o DQN obteve retornos entre 18,98 e 20,77, prazos entre 70,5\% e 76,0\%, nenhuma perda e nenhum overflow. Nos três piores episódios, o retorno ficou entre 0,27 e 1,28, com prazos entre 54,2\% e 63,6\%; um caso teve overflow. Isso mostra generalização imperfeita a workloads desfavoráveis. Na avaliação comparativa, a taxa de sucesso estrita foi 26\% para DQN, 19\% para A2C e 15\% para PPO.
+
+Na validação independente, o DQN obteve 11,27 $\pm$ 0,30 entre sementes de treino, contra 9,48 da FIFO. A diferença pareada média foi 1,79, com intervalo bootstrap de 95\% de 1,31 a 2,28; todas as cinco execuções do DQN superaram a FIFO. A taxa média de prazos foi 68,8\% e a taxa de sucesso estrita, 47\%.
+
+A política balanceada ainda foi pouco diversificada: 86,4\% local, 11,9\% nuvem, 1,4\% adiamento e 0,3\% descarte. A forte baseline local indica que o reward design torna execução local frequentemente vantajosa. O DQN aprendeu exceções úteis, mas não uma política altamente distribuída. A definição de sucesso é externa à recompensa, evitando declarar sucesso apenas por retorno alto.
+
+\section{Limitações e melhorias futuras}
+A fila é resumida por tamanho e urgência média, causando observabilidade parcial. Tempos de processamento são simplificados e não há execução paralela real. Recomenda-se representar as primeiras tarefas da fila, calibrar parâmetros com traces reais, testar generalização fora da distribuição, otimizar hiperparâmetros e estudar recompensa multiobjetivo ou restrições explícitas. Também é necessário investigar por que adiar raramente é escolhido. A seleção do algoritmo e a primeira comparação compartilham o conjunto 10000--10019; por isso, a conclusão final foi confirmada separadamente no holdout 20000--20019.
+
+\section{Conclusão}
+O ambiente próprio satisfez a complexidade exigida e permitiu comparar políticas de forma controlada. DQN apresentou melhor retorno e estabilidade, superando quatro baselines, enquanto reward shaping alterou de forma mensurável custo e atendimento de prazo. O principal aprendizado é que retorno isolado não basta: ações, métricas operacionais, falhas e sementes inéditas são necessários para afirmar que uma política é útil.
+
+\section{Uso de IA generativa}
+Ferramentas de IA generativa foram usadas como apoio à organização, revisão, identificação de testes e discussão do protocolo. A equipe revisou o código, executou testes, treinamentos e análises e permanece responsável por explicar e validar todos os artefatos.
+
+\postextual
+\begin{thebibliography}{99}
+\bibitem{gymnasium}
+FARAMA FOUNDATION. \textbf{Gymnasium documentation: create a custom environment}. [S. l.], 2026. Disponível em: \url{https://gymnasium.farama.org/introduction/create_custom_env/}. Acesso em: 16 jul. 2026.
+
+\bibitem{sb3}
+RAFFIN, Antonin et al. Stable-Baselines3: reliable reinforcement learning implementations. \textbf{Journal of Machine Learning Research}, v. 22, n. 268, p. 1--8, 2021.
+
+\bibitem{sutton}
+SUTTON, Richard S.; BARTO, Andrew G. \textbf{Reinforcement learning: an introduction}. 2. ed. Cambridge: MIT Press, 2018.
+
+\bibitem{aula}
+MATERIAL DA DISCIPLINA. \textbf{Aula 11: aprendizagem por reforço e exemplo Mundo do Wumpus}. Salvador, 2026. Material didático.
+\end{thebibliography}
+\end{document}

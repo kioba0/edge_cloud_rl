@@ -1,0 +1,58 @@
+======================================================================
+ANÁLISE CRÍTICA DOS RESULTADOS
+Escalonamento de Tarefas Edge/Cloud
+======================================================================
+
+1. O AGENTE RL APRENDEU UMA POLÍTICA ÚTIL?
+--------------------------------------------------
+Melhor baseline: FIFO_Local (recompensa: 11.05)
+
+  PPO: 11.90 (✓ SUPERIOR, +7.7%)
+  A2C: 11.51 (✓ SUPERIOR, +4.1%)
+  DQN: 12.73 (✓ SUPERIOR, +15.2%)
+
+Resultado: 3/3 configurações de RL superaram a melhor baseline.
+CONCLUSÃO: Sim, o agente de RL aprendeu uma política útil que supera heurísticas simples.
+
+2. ESTABILIDADE ENTRE SEMENTES
+--------------------------------------------------
+  PPO: CV=3.4% (Estável)
+  A2C: CV=3.7% (Estável)
+  DQN: CV=2.7% (Estável)
+  LatencyFocus: CV=11.3% (Moderado)
+  CostFocus: CV=6.0% (Estável)
+  Balanced: CV=2.7% (Estável)
+
+3. ANÁLISE DE COMPORTAMENTO
+--------------------------------------------------
+  PPO:
+    Local: 96.0% | Nuvem: 4.0% | Adiar: 0.1% | Descartar: 0.0%
+    ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
+  A2C:
+    Local: 91.7% | Nuvem: 8.1% | Adiar: 0.2% | Descartar: 0.0%
+    ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
+  DQN:
+    Local: 86.4% | Nuvem: 11.9% | Adiar: 1.4% | Descartar: 0.3%
+    ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
+  LatencyFocus:
+    Local: 58.6% | Nuvem: 39.6% | Adiar: 1.7% | Descartar: 0.1%
+  CostFocus:
+    Local: 96.3% | Nuvem: 1.9% | Adiar: 1.9% | Descartar: 0.0%
+    ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
+  Balanced:
+    Local: 86.4% | Nuvem: 11.9% | Adiar: 1.4% | Descartar: 0.3%
+    ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
+
+4. IMPACTO DO REWARD SHAPING
+--------------------------------------------------
+  LatencyFocus: Reward=10.13, Custo=6.58, Latência=50.33, Energia=0.64
+  CostFocus: Reward=10.70, Custo=0.08, Latência=69.39, Energia=0.65
+  Balanced: Reward=12.73, Custo=1.78, Latência=58.91, Energia=0.64
+
+  Os pesos da função de recompensa influenciam diretamente o trade-off aprendido.
+  Agentes com foco em latência usaram mais a nuvem para cumprir prazos, aceitando maior custo.
+  Agentes com foco em custo concentraram a política em execução local e reduziram drasticamente o gasto em nuvem.
+
+======================================================================
+FIM DA ANÁLISE
+======================================================================
