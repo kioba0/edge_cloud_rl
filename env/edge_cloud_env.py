@@ -3,6 +3,11 @@
 import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
+from collections import deque
+import logging
+from typing import Optional, Dict, Any, Tuple
+
+logger = logging.getLogger(__name__)
 
 class EdgeCloudSchedulingEnv(gym.Env):
     """
@@ -13,7 +18,15 @@ class EdgeCloudSchedulingEnv(gym.Env):
     
     metadata = {"render_modes": ["human", "ansi"]}
 
-    def __init__(self, render_mode=None, max_steps=200, max_queue_size=10, reward_weights=None):
+    # Constantes do ambiente
+    CPU_DECAY_RATE = 0.85
+    MEMORY_DECAY_RATE = 0.90
+    ENERGY_DEPLETION_THRESHOLD = 0.05
+    MAX_DEFER_COUNT = 3
+    DEADLINE_TICK_REDUCTION = 0.05
+    DEFER_DEADLINE_PENALTY = 0.1
+
+    def __init__(self, render_mode: Optional[str] = None, max_steps: int = 200, max_queue_size: int = 10, reward_weights: Optional[Dict[str, float]] = None) -> None:
         super().__init__()
         self.render_mode = render_mode
         self.max_steps = max_steps
@@ -39,7 +52,7 @@ class EdgeCloudSchedulingEnv(gym.Env):
         self.action_space = spaces.Discrete(4)
         
         # Estado interno
-        self.task_queue = []
+        self.task_queue = deque()
         self.current_task = None
         self.local_cpu_load = 0.0
         self.local_memory_usage = 0.0
@@ -61,12 +74,12 @@ class EdgeCloudSchedulingEnv(gym.Env):
         self.tasks_expired = 0
         self.last_reward_components = self._empty_reward_components()
 
-    def reset(self, seed=None, options=None):
+    def reset(self, seed: Optional[int] = None, options: Optional[Dict[str, Any]] = None) -> Tuple[np.ndarray, Dict[str, Any]]:
         """Reinicia o ambiente para o estado inicial."""
         super().reset(seed=seed)
         
         # Reinicia estado
-        self.task_queue = []
+        self.task_queue = deque()
         self.current_task = None
         self.local_cpu_load = 0.0
         self.local_memory_usage = 0.0
@@ -95,11 +108,11 @@ class EdgeCloudSchedulingEnv(gym.Env):
         num_initial = self.np_random.integers(3, 6)
         for _ in range(num_initial):
             self.task_queue.append(self._generate_task())
-        self.current_task = self.task_queue.pop(0)
+        self.current_task = self.task_queue.popleft()
 
         return self._get_obs(), self._get_info()
 
-    def step(self, action):
+    def step(self, action: int) -> Tuple[np.ndarray, float, bool, bool, Dict[str, Any]]:
         """Executa um timestep do ambiente com a ação dada."""
         if not self.action_space.contains(action):
             raise ValueError(f"Ação inválida: {action}")
@@ -110,7 +123,7 @@ class EdgeCloudSchedulingEnv(gym.Env):
             
         # Pega current_task da fila se necessário
         if self.current_task is None and len(self.task_queue) > 0:
-            self.current_task = self.task_queue.pop(0)
+            self.current_task = self.task_queue.popleft()
             
         components = self._empty_reward_components()
         
@@ -168,9 +181,9 @@ class EdgeCloudSchedulingEnv(gym.Env):
                 
             elif action == 2: # Defer
                 task['defer_count'] += 1
-                task['deadline'] = max(0.0, task['deadline'] - 0.1)
+                task['deadline'] = max(0.0, task['deadline'] - self.DEFER_DEADLINE_PENALTY)
                 
-                if task['defer_count'] >= 3:
+                if task['defer_count'] >= self.MAX_DEFER_COUNT:
                     components['discard'] = -(1.0 + task['priority'])
                     self.current_task = None
                     self.tasks_discarded += 1
@@ -191,8 +204,8 @@ class EdgeCloudSchedulingEnv(gym.Env):
                 self.current_task = None
                 
         # Atualização de estado global
-        self.local_cpu_load *= 0.85
-        self.local_memory_usage *= 0.90
+        self.local_cpu_load *= self.CPU_DECAY_RATE
+        self.local_memory_usage *= self.MEMORY_DECAY_RATE
         
         self.time_of_day = (self.time_of_day + 1/self.max_steps) % 1.0
         
@@ -205,7 +218,7 @@ class EdgeCloudSchedulingEnv(gym.Env):
         
         # Reduz deadline de todas as tarefas na fila
         for t in self.task_queue:
-            t['deadline'] = max(0.0, t['deadline'] - 0.05)
+            t['deadline'] = max(0.0, t['deadline'] - self.DEADLINE_TICK_REDUCTION)
 
         active_tasks = []
         for task in self.task_queue:
@@ -214,7 +227,7 @@ class EdgeCloudSchedulingEnv(gym.Env):
                 components['expiration'] -= 1.0 + task['priority']
             else:
                 active_tasks.append(task)
-        self.task_queue = active_tasks
+        self.task_queue = deque(active_tasks)
             
         # Gera novas tarefas
         overflow_count = self._generate_arriving_tasks()
@@ -224,11 +237,11 @@ class EdgeCloudSchedulingEnv(gym.Env):
         self.current_step += 1
         
         # Condições de término
-        terminated = bool(self.energy_level <= 0.05)
+        terminated = bool(self.energy_level <= self.ENERGY_DEPLETION_THRESHOLD)
         if terminated:
             components['energy_depletion'] = -5.0
             
-        truncated = bool(self.current_step >= self.max_steps)
+        truncated = bool(self.current_step >= self.max_steps) and not terminated
         
         reward = float(sum(components.values()))
         self.last_reward_components = components
@@ -336,7 +349,7 @@ class EdgeCloudSchedulingEnv(gym.Env):
             'energy_depletion': 0.0,
         }
 
-    def render(self):
+    def render(self) -> Optional[str]:
         """Renderização textual simples para depuração."""
         if self.render_mode not in ["human", "ansi"]:
             return
@@ -358,5 +371,5 @@ class EdgeCloudSchedulingEnv(gym.Env):
               f"Expiradas={self.tasks_expired}, No Prazo={self.tasks_deadline_met}\n")
         
         if self.render_mode == "human":
-            print(s)
+            logger.info(s)
         return s

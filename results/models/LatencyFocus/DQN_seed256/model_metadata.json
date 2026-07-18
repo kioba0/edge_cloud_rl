@@ -1,7 +1,7 @@
 {
   "algorithm": "DQN",
   "seed": 256,
-  "total_timesteps": 100000,
+  "total_timesteps": 200000,
   "env_kwargs": {
     "reward_weights": {
       "latency": 0.7,

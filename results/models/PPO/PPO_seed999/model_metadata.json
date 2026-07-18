@@ -1,7 +1,7 @@
 {
   "algorithm": "PPO",
   "seed": 999,
-  "total_timesteps": 100000,
+  "total_timesteps": 200000,
   "env_kwargs": {
     "reward_weights": {
       "latency": 0.4,
@@ -10,9 +10,9 @@
     }
   },
   "hyperparams": {
-    "learning_rate": 0.0003,
-    "n_steps": 2048,
-    "batch_size": 64,
+    "learning_rate": "<function linear_schedule.<locals>.func at 0x00000207450127A0>",
+    "n_steps": 512,
+    "batch_size": 128,
     "n_epochs": 10,
     "gamma": 0.99,
     "gae_lambda": 0.95,
@@ -28,6 +28,7 @@
           128
         ]
       }
-    }
+    },
+    "ent_coef": 0.02
   }
 }

@@ -9,6 +9,9 @@ import time
 import numpy as np
 import pandas as pd
 from datetime import datetime
+import logging
+
+logger = logging.getLogger(__name__)
 
 from experiments.configs import (
     SEEDS, TOTAL_TIMESTEPS, EVAL_FREQ, N_EVAL_EPISODES,
@@ -51,9 +54,9 @@ def run_single_experiment(config_name: str, config: dict, seed: int,
     Retorna:
         Dicionário com resultados do treinamento e avaliação.
     """
-    print(f"\n{'='*60}")
-    print(f"Treinando: {config_name} | Semente: {seed}")
-    print(f"{'='*60}")
+    logger.info(f"\n{'='*60}")
+    logger.info(f"Treinando: {config_name} | Semente: {seed}")
+    logger.info(f"{'='*60}")
 
     save_dir = os.path.join(base_dir, 'models', config_name)
     log_dir = os.path.join(base_dir, 'logs', config_name)
@@ -117,8 +120,8 @@ def run_single_experiment(config_name: str, config: dict, seed: int,
         'discard': float(action_pcts[3]),
     }
 
-    print(f"  Recompensa média: {eval_results['mean_reward']:.2f} ± {eval_results['std_reward']:.2f}")
-    print(f"  Tempo de treino: {train_time:.1f}s")
+    logger.info(f"  Recompensa média: {eval_results['mean_reward']:.2f} ± {eval_results['std_reward']:.2f}")
+    logger.info(f"  Tempo de treino: {train_time:.1f}s")
 
     return results
 
@@ -135,9 +138,9 @@ def run_baseline_evaluation(env_kwargs: dict = None) -> dict:
     if env_kwargs is None:
         env_kwargs = {'reward_weights': {'latency': 0.4, 'cost': 0.3, 'energy': 0.3}}
 
-    print(f"\n{'='*60}")
-    print(f"Avaliando Baselines")
-    print(f"{'='*60}")
+    logger.info(f"\n{'='*60}")
+    logger.info(f"Avaliando Baselines")
+    logger.info(f"{'='*60}")
 
     baseline_results = {}
 
@@ -194,7 +197,7 @@ def run_baseline_evaluation(env_kwargs: dict = None) -> dict:
         }
 
         baseline_results[name] = aggregated
-        print(f"  {name}: {aggregated['mean_reward']:.2f} ± {aggregated['std_reward']:.2f}")
+        logger.info(f"  {name}: {aggregated['mean_reward']:.2f} ± {aggregated['std_reward']:.2f}")
 
     return baseline_results
 
@@ -231,9 +234,9 @@ def run_all_experiments(base_dir: str = 'results', total_timesteps=None) -> dict
 
     # Executa cada experimento definido nas configurações
     for exp_name, exp_configs in ALL_EXPERIMENTS.items():
-        print(f"\n\n{'#'*60}")
-        print(f"  {EXPERIMENT_DESCRIPTIONS.get(exp_name, exp_name)}")
-        print(f"{'#'*60}")
+        logger.info(f"\n\n{'#'*60}")
+        logger.info(f"  {EXPERIMENT_DESCRIPTIONS.get(exp_name, exp_name)}")
+        logger.info(f"{'#'*60}")
 
         best_algorithm = None
         if exp_name == 'exp2_reward_shaping':
@@ -246,7 +249,7 @@ def run_all_experiments(base_dir: str = 'results', total_timesteps=None) -> dict
                 name: {**config, 'algorithm': best_algorithm}
                 for name, config in exp_configs.items()
             }
-            print(f'  Melhor algoritmo selecionado: {best_algorithm}')
+            logger.info(f'  Melhor algoritmo selecionado: {best_algorithm}')
         exp_results = {}
 
         for config_name, config in exp_configs.items():
@@ -259,7 +262,7 @@ def run_all_experiments(base_dir: str = 'results', total_timesteps=None) -> dict
                     )
                     config_results.append(result)
                 except Exception as e:
-                    print(f"  ERRO em {config_name} seed={seed}: {e}")
+                    logger.error(f"ERRO em {config_name} seed={seed}: {e}")
                     import traceback
                     traceback.print_exc()
 
@@ -300,7 +303,7 @@ def run_all_experiments(base_dir: str = 'results', total_timesteps=None) -> dict
         json.dump(all_results, f, indent=2, default=convert_to_serializable,
                   ensure_ascii=False)
 
-    print(f"\n\nResultados salvos em: {results_file}")
+    logger.info(f"\n\nResultados salvos em: {results_file}")
 
     # Cria DataFrame resumo para visualização rápida
     summary_rows = []
@@ -345,7 +348,7 @@ def run_all_experiments(base_dir: str = 'results', total_timesteps=None) -> dict
     df_summary = pd.DataFrame(summary_rows)
     summary_file = os.path.join(base_dir, 'summary.csv')
     df_summary.to_csv(summary_file, index=False)
-    print(f"Resumo salvo em: {summary_file}")
-    print(f"\n{df_summary.to_string(index=False)}")
+    logger.info(f"Resumo salvo em: {summary_file}")
+    logger.info(f"\n{df_summary.to_string(index=False)}")
 
     return all_results

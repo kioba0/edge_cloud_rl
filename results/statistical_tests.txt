@@ -1,0 +1,36 @@
+
+======================================================================
+TESTES ESTATÍSTICOS
+======================================================================
+
+Baseline de referência: FIFO_Local
+Recompensa média: 11.05 ± 5.24
+
+1. TESTES PAREADOS: RL vs Melhor Baseline
+--------------------------------------------------
+
+  PPO vs FIFO_Local:
+    Paired t-test:  t=6.248, p=0.0000 *
+    Wilcoxon:       W=164.0, p=0.0000 *
+    Cohen's d:      0.628 (médio)
+    Diferença média: 1.154 ± 1.838
+
+  A2C vs FIFO_Local:
+    Paired t-test:  t=nan, p=nan ns
+    Wilcoxon:       W=0.0, p=nan ns
+    Cohen's d:      0.000 (negligível)
+    Diferença média: 0.000 ± 0.000
+
+  DQN vs FIFO_Local:
+    Paired t-test:  t=7.839, p=0.0000 *
+    Wilcoxon:       W=380.0, p=0.0000 *
+    Cohen's d:      0.788 (médio)
+    Diferença média: 1.942 ± 2.465
+
+
+2. ANOVA: Comparação entre algoritmos RL
+--------------------------------------------------
+  F=3.271, p=0.0393 *
+  → Há diferença significativa entre os algoritmos.
+
+======================================================================

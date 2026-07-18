@@ -5,12 +5,16 @@ de Aprendizagem por Reforço para escalonamento edge/cloud."""
 
 import os
 import json
+import logging
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib
 import seaborn as sns
 from typing import Dict, List, Optional
+from scipy import stats
+
+logger = logging.getLogger(__name__)
 
 # Configuração global do matplotlib
 matplotlib.rcParams.update({
@@ -91,7 +95,7 @@ def plot_learning_curves(results, save_dir='results/plots'):
         plt.tight_layout()
         plt.savefig(os.path.join(save_dir, f'learning_curves_{exp_name}.png'))
         plt.close()
-        print(f"  Salvo: learning_curves_{exp_name}.png")
+        logger.info(f"  Salvo: learning_curves_{exp_name}.png")
 
 
 def plot_algorithm_comparison(results, save_dir='results/plots'):
@@ -152,7 +156,7 @@ def plot_algorithm_comparison(results, save_dir='results/plots'):
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, 'algorithm_comparison.png'))
     plt.close()
-    print("  Salvo: algorithm_comparison.png")
+    logger.info("  Salvo: algorithm_comparison.png")
 
 
 def plot_detailed_metrics(results, save_dir='results/plots'):
@@ -211,7 +215,7 @@ def plot_detailed_metrics(results, save_dir='results/plots'):
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, 'detailed_metrics.png'))
     plt.close()
-    print("  Salvo: detailed_metrics.png")
+    logger.info("  Salvo: detailed_metrics.png")
 
 
 def plot_action_distribution(results, save_dir='results/plots'):
@@ -243,7 +247,7 @@ def plot_action_distribution(results, save_dir='results/plots'):
                 })
     
     if not agents_data:
-        print("  Sem dados de distribuição de ações.")
+        logger.info("  Sem dados de distribuição de ações.")
         return
     
     fig, ax = plt.subplots(figsize=(14, 8))
@@ -267,7 +271,7 @@ def plot_action_distribution(results, save_dir='results/plots'):
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, 'action_distribution.png'))
     plt.close()
-    print("  Salvo: action_distribution.png")
+    logger.info("  Salvo: action_distribution.png")
 
 
 def plot_stability_analysis(results, save_dir='results/plots'):
@@ -319,7 +323,7 @@ def plot_stability_analysis(results, save_dir='results/plots'):
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, 'stability_analysis.png'))
     plt.close()
-    print("  Salvo: stability_analysis.png")
+    logger.info("  Salvo: stability_analysis.png")
 
 
 def plot_reward_shaping_comparison(results, save_dir='results/plots'):
@@ -327,7 +331,7 @@ def plot_reward_shaping_comparison(results, save_dir='results/plots'):
     os.makedirs(save_dir, exist_ok=True)
     
     if 'exp2_reward_shaping' not in results['experiments']:
-        print("  Experimento de reward shaping não encontrado.")
+        logger.info("  Experimento de reward shaping não encontrado.")
         return
     
     exp2 = results['experiments']['exp2_reward_shaping']
@@ -389,7 +393,7 @@ def plot_reward_shaping_comparison(results, save_dir='results/plots'):
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, 'reward_shaping_comparison.png'))
     plt.close()
-    print("  Salvo: reward_shaping_comparison.png")
+    logger.info("  Salvo: reward_shaping_comparison.png")
 
 
 def generate_summary_table(results, save_dir='results/plots'):
@@ -463,7 +467,7 @@ def generate_summary_table(results, save_dir='results/plots'):
     plt.tight_layout()
     plt.savefig(os.path.join(save_dir, 'summary_table.png'))
     plt.close()
-    print("  Salvo: summary_table.png")
+    logger.info("  Salvo: summary_table.png")
     
     return df
 
@@ -584,8 +588,8 @@ def generate_critical_analysis(results, save_dir='results'):
     with open(report_file, 'w', encoding='utf-8') as f:
         f.write(report_text)
     
-    print(f"\nAnálise crítica salva em: {report_file}")
-    print("\n" + report_text)
+    logger.info(f"\nAnálise crítica salva em: {report_file}")
+    logger.info("\n" + report_text)
     
     return report_text
 
@@ -641,38 +645,254 @@ def generate_episode_studies(results, save_dir='results'):
         lines.append("")
     with open(os.path.join(save_dir, 'episode_studies.md'), 'w', encoding='utf-8') as f:
         f.write("\n".join(lines))
+
+
+def run_statistical_tests(results: Dict, save_dir: str = 'results') -> str:
+    """Executa testes estatísticos formais comparando RL vs baselines.
+    
+    Testes realizados:
+    - Paired t-test (paramétrico)
+    - Wilcoxon signed-rank test (não-paramétrico)
+    - Cohen's d (tamanho do efeito)
+    - ANOVA entre algoritmos de RL
+    """
+    report = []
+    report.append("\n" + "=" * 70)
+    report.append("TESTES ESTATÍSTICOS")
+    report.append("=" * 70)
+    
+    # Coleta rewards por episódio de cada agente RL do exp1
+    exp1 = results['experiments']['exp1_algorithms']
+    baseline_rewards = {}
+    for name, bl in results['baselines'].items():
+        baseline_rewards[name] = bl.get('all_rewards', [])
+    
+    best_bl_name = max(baseline_rewards, key=lambda n: np.mean(baseline_rewards[n]))
+    best_bl_rewards = np.array(baseline_rewards[best_bl_name])
+    
+    report.append(f"\nBaseline de referência: {best_bl_name}")
+    report.append(f"Recompensa média: {np.mean(best_bl_rewards):.2f} ± {np.std(best_bl_rewards):.2f}")
+    report.append("")
+    
+    rl_reward_arrays = {}
+    for config_name, config_results in exp1.items():
+        all_rw = []
+        for run in config_results:
+            all_rw.extend(run.get('all_rewards', []))
+        if all_rw:
+            rl_reward_arrays[config_name] = np.array(all_rw)
+    
+    # Testes pareados contra melhor baseline
+    report.append("1. TESTES PAREADOS: RL vs Melhor Baseline")
+    report.append("-" * 50)
+    
+    for name, rl_rewards in rl_reward_arrays.items():
+        # Alinha tamanhos (usa o menor)
+        n = min(len(rl_rewards), len(best_bl_rewards))
+        rl_sample = rl_rewards[:n]
+        bl_sample = best_bl_rewards[:n]
+        
+        # Paired t-test
+        t_stat, t_pvalue = stats.ttest_rel(rl_sample, bl_sample)
+        
+        # Wilcoxon signed-rank test
+        try:
+            w_stat, w_pvalue = stats.wilcoxon(rl_sample - bl_sample)
+        except ValueError:
+            w_stat, w_pvalue = float('nan'), float('nan')
+        
+        # Cohen's d
+        diff = rl_sample - bl_sample
+        cohens_d = np.mean(diff) / np.std(diff) if np.std(diff) > 0 else 0.0
+        
+        # Interpretação do tamanho do efeito
+        if abs(cohens_d) < 0.2:
+            effect = "negligível"
+        elif abs(cohens_d) < 0.5:
+            effect = "pequeno"
+        elif abs(cohens_d) < 0.8:
+            effect = "médio"
+        else:
+            effect = "grande"
+        
+        sig_t = "*" if t_pvalue < 0.05 else "ns"
+        sig_w = "*" if w_pvalue < 0.05 else "ns"
+        
+        report.append(f"\n  {name} vs {best_bl_name}:")
+        report.append(f"    Paired t-test:  t={t_stat:.3f}, p={t_pvalue:.4f} {sig_t}")
+        report.append(f"    Wilcoxon:       W={w_stat:.1f}, p={w_pvalue:.4f} {sig_w}")
+        report.append(f"    Cohen's d:      {cohens_d:.3f} ({effect})")
+        report.append(f"    Diferença média: {np.mean(diff):.3f} ± {np.std(diff):.3f}")
+    
+    # ANOVA entre algoritmos RL
+    report.append("\n")
+    report.append("2. ANOVA: Comparação entre algoritmos RL")
+    report.append("-" * 50)
+    
+    rl_groups = list(rl_reward_arrays.values())
+    if len(rl_groups) >= 2:
+        # Alinha tamanhos
+        min_n = min(len(g) for g in rl_groups)
+        aligned_groups = [g[:min_n] for g in rl_groups]
+        f_stat, f_pvalue = stats.f_oneway(*aligned_groups)
+        sig_f = "*" if f_pvalue < 0.05 else "ns"
+        report.append(f"  F={f_stat:.3f}, p={f_pvalue:.4f} {sig_f}")
+        if f_pvalue < 0.05:
+            report.append("  → Há diferença significativa entre os algoritmos.")
+        else:
+            report.append("  → Não há diferença significativa entre os algoritmos.")
+    
+    report.append("\n" + "=" * 70)
+    
+    report_text = "\n".join(report)
+    report_file = os.path.join(save_dir, 'statistical_tests.txt')
+    with open(report_file, 'w', encoding='utf-8') as f:
+        f.write(report_text)
+    
+    logger.info(report_text)
+    logger.info(f"\nTestes estatísticos salvos em: {report_file}")
+    return report_text
+
+
+def plot_training_time_comparison(results: Dict, save_dir: str = 'results/plots'):
+    """Gera gráfico comparando tempo de treinamento entre algoritmos."""
+    os.makedirs(save_dir, exist_ok=True)
+    
+    data = []
+    for exp_name, exp_configs in results['experiments'].items():
+        for config_name, config_results in exp_configs.items():
+            for result in config_results:
+                train_time = result.get('train_time_seconds', 0)
+                if train_time > 0:
+                    data.append({
+                        'Agente': config_name,
+                        'Tempo (s)': train_time,
+                        'Seed': result.get('seed', 0),
+                    })
+    
+    if not data:
+        logger.info("  Sem dados de tempo de treinamento.")
+        return
+    
+    df = pd.DataFrame(data)
+    
+    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+    
+    # Bar plot com erro
+    ax1 = axes[0]
+    agent_times = df.groupby('Agente')['Tempo (s)'].agg(['mean', 'std']).reset_index()
+    agent_times = agent_times.sort_values('mean')
+    colors = plt.cm.Set2(np.linspace(0, 1, len(agent_times)))
+    ax1.barh(agent_times['Agente'], agent_times['mean'], 
+             xerr=agent_times['std'], capsize=5, color=colors)
+    ax1.set_xlabel('Tempo de Treinamento (s)')
+    ax1.set_title('Tempo Médio de Treinamento por Algoritmo')
+    ax1.grid(True, alpha=0.3, axis='x')
+    
+    # Scatter per seed
+    ax2 = axes[1]
+    for agent_name in df['Agente'].unique():
+        agent_data = df[df['Agente'] == agent_name]
+        ax2.scatter(agent_data['Seed'], agent_data['Tempo (s)'], 
+                   label=agent_name, s=100, alpha=0.7)
+    ax2.set_xlabel('Seed')
+    ax2.set_ylabel('Tempo (s)')
+    ax2.set_title('Tempo de Treinamento por Seed')
+    ax2.legend()
+    ax2.grid(True, alpha=0.3)
+    
+    plt.suptitle('Análise de Tempo de Treinamento', fontsize=16)
+    plt.tight_layout()
+    plt.savefig(os.path.join(save_dir, 'training_time.png'))
+    plt.close()
+    logger.info("  Salvo: training_time.png")
+
+
+def plot_per_seed_performance(results: Dict, save_dir: str = 'results/plots'):
+    """Gera scatter plot mostrando performance de cada seed individual."""
+    os.makedirs(save_dir, exist_ok=True)
+    
+    fig, ax = plt.subplots(figsize=(14, 8))
+    
+    markers = ['o', 's', 'D', '^', 'v', 'p', '*']
+    colors = plt.cm.tab10(np.linspace(0, 1, 10))
+    
+    idx = 0
+    for exp_name, exp_configs in results['experiments'].items():
+        for config_name, config_results in exp_configs.items():
+            seeds = []
+            rewards = []
+            for result in config_results:
+                seeds.append(result.get('seed', 0))
+                rewards.append(result.get('mean_reward', 0))
+            if seeds:
+                ax.scatter(seeds, rewards, label=config_name,
+                          marker=markers[idx % len(markers)],
+                          color=colors[idx % len(colors)],
+                          s=120, alpha=0.8, edgecolors='black', linewidths=0.5)
+                # Linha de média
+                ax.axhline(y=np.mean(rewards), color=colors[idx % len(colors)],
+                          linestyle='--', alpha=0.3)
+                idx += 1
+    
+    # Adiciona baselines como linhas horizontais
+    for name, bl in results['baselines'].items():
+        ax.axhline(y=bl['mean_reward'], color='gray', linestyle=':',
+                  alpha=0.5, label=f'BL_{name}')
+    
+    ax.set_xlabel('Seed de Treinamento')
+    ax.set_ylabel('Recompensa Média')
+    ax.set_title('Performance Individual por Seed')
+    ax.legend(bbox_to_anchor=(1.05, 1), loc='upper left')
+    ax.grid(True, alpha=0.3)
+    
+    plt.tight_layout()
+    plt.savefig(os.path.join(save_dir, 'per_seed_performance.png'))
+    plt.close()
+    logger.info("  Salvo: per_seed_performance.png")
+
+
 def run_full_analysis(results_dir='results'):
     """Executa toda a pipeline de análise."""
-    print("\n" + "="*60)
-    print("  GERANDO ANÁLISES E GRÁFICOS")
-    print("="*60)
+    logger.info("\n" + "="*60)
+    logger.info("  GERANDO ANÁLISES E GRÁFICOS")
+    logger.info("="*60)
     
     results = load_results(results_dir)
     plot_dir = os.path.join(results_dir, 'plots')
     
-    print("\n1. Curvas de aprendizado...")
+    logger.info("\n1. Curvas de aprendizado...")
     plot_learning_curves(results, plot_dir)
     
-    print("\n2. Comparação de algoritmos...")
+    logger.info("\n2. Comparação de algoritmos...")
     plot_algorithm_comparison(results, plot_dir)
     
-    print("\n3. Métricas detalhadas...")
+    logger.info("\n3. Métricas detalhadas...")
     plot_detailed_metrics(results, plot_dir)
     
-    print("\n4. Distribuição de ações...")
+    logger.info("\n4. Distribuição de ações...")
     plot_action_distribution(results, plot_dir)
     
-    print("\n5. Análise de estabilidade...")
+    logger.info("\n5. Análise de estabilidade...")
     plot_stability_analysis(results, plot_dir)
     
-    print("\n6. Comparação de reward shaping...")
+    logger.info("\n6. Comparação de reward shaping...")
     plot_reward_shaping_comparison(results, plot_dir)
     
-    print("\n7. Tabela resumo...")
+    logger.info("\n7. Tabela resumo...")
     generate_summary_table(results, plot_dir)
     
-    print("\n8. Análise crítica...")
+    logger.info("\n8. Análise crítica...")
     generate_critical_analysis(results, results_dir)
     generate_episode_studies(results, results_dir)
     
-    print("\n\n✓ Análise completa! Gráficos salvos em:", plot_dir)
+    logger.info("\n9. Testes estatísticos...")
+    run_statistical_tests(results, results_dir)
+    
+    logger.info("\n10. Tempo de treinamento...")
+    plot_training_time_comparison(results, plot_dir)
+    
+    logger.info("\n11. Performance por seed...")
+    plot_per_seed_performance(results, plot_dir)
+    
+    logger.info(f"\n\n✓ Análise completa (11 passos)! Gráficos salvos em: {plot_dir}")

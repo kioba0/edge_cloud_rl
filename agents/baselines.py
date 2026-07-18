@@ -1,35 +1,41 @@
 """Agentes baseline para comparação no ambiente Edge/Cloud."""
 
 import numpy as np
+from numpy.typing import NDArray
+from typing import Any, Tuple
+
 
 class RandomAgent:
     """Agente aleatório com gerador controlado por semente."""
-    def __init__(self, action_space=None, seed=0):
+    def __init__(self, action_space: Any = None, seed: int = 0) -> None:
         self.action_space = action_space
         self.set_seed(seed)
 
-    def set_seed(self, seed):
+    def set_seed(self, seed: int) -> None:
         self.rng = np.random.default_rng(seed)
 
-    def predict(self, observation, deterministic=False):
+    def predict(self, observation: NDArray, deterministic: bool = False) -> Tuple[int, None]:
         return int(self.rng.integers(0, 4)), None
+
 
 class FIFOLocalAgent:
     """Agente FIFO que sempre executa localmente (ação 0).
     Simula uma política 'primeiro a chegar, primeiro a ser servido' localmente."""
-    def __init__(self, action_space=None):
+    def __init__(self, action_space: Any = None) -> None:
         pass
     
-    def predict(self, observation, deterministic=False):
+    def predict(self, observation: NDArray, deterministic: bool = False) -> Tuple[int, None]:
         return 0, None  # Sempre executa localmente
+
 
 class AlwaysCloudAgent:
     """Agente que sempre envia para a nuvem (ação 1)."""
-    def __init__(self, action_space=None):
+    def __init__(self, action_space: Any = None) -> None:
         pass
     
-    def predict(self, observation, deterministic=False):
+    def predict(self, observation: NDArray, deterministic: bool = False) -> Tuple[int, None]:
         return 1, None  # Sempre nuvem
+
 
 class GreedyAgent:
     """Agente guloso baseado em heurísticas.
@@ -47,10 +53,10 @@ class GreedyAgent:
     7: local_memory_usage, 8: energy_level, 9: cloud_latency
     10: cloud_cost_rate, 11: time_of_day
     """
-    def __init__(self, action_space=None):
+    def __init__(self, action_space: Any = None) -> None:
         pass
     
-    def predict(self, observation, deterministic=False):
+    def predict(self, observation: NDArray, deterministic: bool = False) -> Tuple[int, None]:
         obs = observation
         energy = obs[8]
         cpu_load = obs[6]

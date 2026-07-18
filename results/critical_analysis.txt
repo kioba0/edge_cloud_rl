@@ -7,47 +7,47 @@ Escalonamento de Tarefas Edge/Cloud
 --------------------------------------------------
 Melhor baseline: FIFO_Local (recompensa: 11.05)
 
-  PPO: 11.90 (✓ SUPERIOR, +7.7%)
-  A2C: 11.51 (✓ SUPERIOR, +4.1%)
-  DQN: 12.73 (✓ SUPERIOR, +15.2%)
+  PPO: 12.21 (✓ SUPERIOR, +10.4%)
+  A2C: 11.05 (✗ INFERIOR, +0.0%)
+  DQN: 12.99 (✓ SUPERIOR, +17.6%)
 
-Resultado: 3/3 configurações de RL superaram a melhor baseline.
+Resultado: 2/3 configurações de RL superaram a melhor baseline.
 CONCLUSÃO: Sim, o agente de RL aprendeu uma política útil que supera heurísticas simples.
 
 2. ESTABILIDADE ENTRE SEMENTES
 --------------------------------------------------
-  PPO: CV=3.4% (Estável)
-  A2C: CV=3.7% (Estável)
-  DQN: CV=2.7% (Estável)
-  LatencyFocus: CV=11.3% (Moderado)
-  CostFocus: CV=6.0% (Estável)
-  Balanced: CV=2.7% (Estável)
+  PPO: CV=4.6% (Estável)
+  A2C: CV=0.0% (Estável)
+  DQN: CV=1.8% (Estável)
+  LatencyFocus: CV=5.6% (Estável)
+  CostFocus: CV=0.6% (Estável)
+  Balanced: CV=1.8% (Estável)
 
 3. ANÁLISE DE COMPORTAMENTO
 --------------------------------------------------
   PPO:
-    Local: 96.0% | Nuvem: 4.0% | Adiar: 0.1% | Descartar: 0.0%
+    Local: 92.4% | Nuvem: 7.6% | Adiar: 0.0% | Descartar: 0.0%
     ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
   A2C:
-    Local: 91.7% | Nuvem: 8.1% | Adiar: 0.2% | Descartar: 0.0%
+    Local: 100.0% | Nuvem: 0.0% | Adiar: 0.0% | Descartar: 0.0%
     ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
   DQN:
-    Local: 86.4% | Nuvem: 11.9% | Adiar: 1.4% | Descartar: 0.3%
+    Local: 81.8% | Nuvem: 18.0% | Adiar: 0.1% | Descartar: 0.1%
     ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
   LatencyFocus:
-    Local: 58.6% | Nuvem: 39.6% | Adiar: 1.7% | Descartar: 0.1%
+    Local: 69.2% | Nuvem: 29.9% | Adiar: 0.5% | Descartar: 0.3%
   CostFocus:
-    Local: 96.3% | Nuvem: 1.9% | Adiar: 1.9% | Descartar: 0.0%
+    Local: 97.2% | Nuvem: 2.0% | Adiar: 0.7% | Descartar: 0.0%
     ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
   Balanced:
-    Local: 86.4% | Nuvem: 11.9% | Adiar: 1.4% | Descartar: 0.3%
+    Local: 81.8% | Nuvem: 18.0% | Adiar: 0.1% | Descartar: 0.1%
     ⚠ Política pouco diversificada - pode não estar adaptando ao contexto
 
 4. IMPACTO DO REWARD SHAPING
 --------------------------------------------------
-  LatencyFocus: Reward=10.13, Custo=6.58, Latência=50.33, Energia=0.64
-  CostFocus: Reward=10.70, Custo=0.08, Latência=69.39, Energia=0.65
-  Balanced: Reward=12.73, Custo=1.78, Latência=58.91, Energia=0.64
+  LatencyFocus: Reward=11.60, Custo=5.45, Latência=51.80, Energia=0.64
+  CostFocus: Reward=11.06, Custo=0.08, Latência=69.57, Energia=0.65
+  Balanced: Reward=12.99, Custo=2.08, Latência=58.53, Energia=0.65
 
   Os pesos da função de recompensa influenciam diretamente o trade-off aprendido.
   Agentes com foco em latência usaram mais a nuvem para cumprir prazos, aceitando maior custo.

@@ -11,6 +11,9 @@ from stable_baselines3.common.callbacks import EvalCallback, BaseCallback
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.evaluation import evaluate_policy
 from env.edge_cloud_env import EdgeCloudSchedulingEnv
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class RewardLoggerCallback(BaseCallback):
@@ -59,6 +62,14 @@ def create_env(reward_weights=None, render_mode=None):
     if render_mode is not None:
         kwargs['render_mode'] = render_mode
     return EdgeCloudSchedulingEnv(**kwargs)
+
+
+
+def linear_schedule(initial_value: float):
+    """Retorna um schedule que decai linearmente o learning rate."""
+    def func(progress_remaining: float) -> float:
+        return progress_remaining * initial_value
+    return func
 
 
 def train_agent(algorithm, env_kwargs=None, hyperparams=None, 
@@ -122,6 +133,10 @@ def train_agent(algorithm, env_kwargs=None, hyperparams=None,
     # Mescla parâmetros padrão com os fornecidos
     params = {**default_params.get(algorithm, {}), **hyperparams}
     
+    # Aplica learning rate schedule se configurado
+    if params.pop('use_lr_schedule', False):
+        params['learning_rate'] = linear_schedule(params['learning_rate'])
+    
     # Cria o modelo
     model = AlgoClass('MlpPolicy', train_env, seed=seed, verbose=0, **params)
     
@@ -138,11 +153,16 @@ def train_agent(algorithm, env_kwargs=None, hyperparams=None,
     )
     
     # Treina o modelo
-    model.learn(
-        total_timesteps=total_timesteps,
-        callback=[reward_logger, eval_callback],
-        progress_bar=False
-    )
+    try:
+        model.learn(
+            total_timesteps=total_timesteps,
+            callback=[reward_logger, eval_callback],
+            progress_bar=False
+        )
+    except Exception as e:
+        logger.error(f"ERRO durante treinamento: {e}")
+        model.save(os.path.join(model_path, 'partial_model'))
+        raise
     
     # Salva o modelo final
     model.save(os.path.join(model_path, 'final_model'))

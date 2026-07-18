@@ -22,54 +22,62 @@ import os
 import sys
 import time
 import numpy as np
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+    datefmt='%H:%M:%S',
+)
+logger = logging.getLogger(__name__)
 
 
 def check_environment():
     """Valida o ambiente Gymnasium customizado."""
-    print("\n" + "=" * 60)
-    print("  VALIDAÇÃO DO AMBIENTE")
-    print("=" * 60)
+    logger.info("\n" + "=" * 60)
+    logger.info("  VALIDAÇÃO DO AMBIENTE")
+    logger.info("=" * 60)
     
     from env.edge_cloud_env import EdgeCloudSchedulingEnv
     from gymnasium.utils.env_checker import check_env
     
-    print("\n1. Criando ambiente...")
+    logger.info("\n1. Criando ambiente...")
     env = EdgeCloudSchedulingEnv()
     
-    print(f"   Observation space: {env.observation_space}")
-    print(f"   Action space: {env.action_space}")
+    logger.info(f"   Observation space: {env.observation_space}")
+    logger.info(f"   Action space: {env.action_space}")
     
-    print("\n2. Testando reset()...")
+    logger.info("\n2. Testando reset()...")
     obs, info = env.reset(seed=42)
-    print(f"   Observação: {obs}")
-    print(f"   Shape: {obs.shape}, dtype: {obs.dtype}")
-    print(f"   Info: {info}")
+    logger.info(f"   Observação: {obs}")
+    logger.info(f"   Shape: {obs.shape}, dtype: {obs.dtype}")
+    logger.info(f"   Info: {info}")
     
-    print("\n3. Testando step() com cada ação...")
+    logger.info("\n3. Testando step() com cada ação...")
     for action in range(4):
         action_names = ['Local', 'Nuvem', 'Adiar', 'Descartar']
         obs, reward, terminated, truncated, info = env.step(action)
-        print(f"   Ação {action} ({action_names[action]}): reward={reward:.3f}, "
+        logger.info(f"   Ação {action} ({action_names[action]}): reward={reward:.3f}, "
               f"terminated={terminated}, truncated={truncated}")
     
-    print("\n4. Testando render()...")
+    logger.info("\n4. Testando render()...")
     env_render = EdgeCloudSchedulingEnv(render_mode='ansi')
     env_render.reset(seed=42)
     env_render.step(0)
     output = env_render.render()
     if output:
-        print(output)
+        logger.info(output)
     
-    print("\n5. Executando check_env (validação do Gymnasium)...")
+    logger.info("\n5. Executando check_env (validação do Gymnasium)...")
     try:
         env_check = EdgeCloudSchedulingEnv()
         check_env(env_check, warn=True)
-        print("   ✓ Ambiente passou em todas as verificações!")
+        logger.info("   ✓ Ambiente passou em todas as verificações!")
     except Exception as e:
-        print(f"   ✗ Erro na validação: {e}")
+        logger.info(f"   ✗ Erro na validação: {e}")
         return False
     
-    print("\n6. Testando episódio completo...")
+    logger.info("\n6. Testando episódio completo...")
     env = EdgeCloudSchedulingEnv()
     obs, info = env.reset(seed=42)
     total_reward = 0
@@ -83,12 +91,12 @@ def check_environment():
         if terminated or truncated:
             break
     
-    print(f"   Episódio completo em {steps} steps")
-    print(f"   Recompensa total: {total_reward:.2f}")
-    print(f"   Info final: {info}")
+    logger.info(f"   Episódio completo em {steps} steps")
+    logger.info(f"   Recompensa total: {total_reward:.2f}")
+    logger.info(f"   Info final: {info}")
     
     env.close()
-    print("\n✓ Ambiente validado com sucesso!\n")
+    logger.info("\n✓ Ambiente validado com sucesso!\n")
     return True
 
 
@@ -118,8 +126,8 @@ def render_demo(seed=None):
     ]
     action_names = ['LOCAL', 'NUVEM', 'ADIAR', 'DESCARTAR']
 
-    print(f"\nDemonstração na semente inédita {seed}")
-    print("=" * 72)
+    logger.info(f"\nDemonstração na semente inédita {seed}")
+    logger.info("=" * 72)
     for name, policy in policies:
         env = EdgeCloudSchedulingEnv(render_mode='ansi')
         if hasattr(policy, 'set_seed'):
@@ -138,18 +146,18 @@ def render_demo(seed=None):
                 trace.append(action_names[int(action)])
             done = terminated or truncated
 
-        print(f"\n{name}: recompensa={total_reward:.2f}, sucesso={info['episode_success']}")
-        print(
+        logger.info(f"\n{name}: recompensa={total_reward:.2f}, sucesso={info['episode_success']}")
+        logger.info(
             f"  prazo={info['deadline_rate']:.1%}, perdas={info['loss_rate']:.1%}, "
             f"custo={info['total_cost']:.2f}, energia={info['total_energy_used']:.2f}"
         )
-        print(f"  primeiras ações: {' -> '.join(trace)}")
+        logger.info(f"  primeiras ações: {' -> '.join(trace)}")
         env.close()
 def train_agents(timesteps=None):
     """Executa o treinamento de todos os agentes."""
     from experiments.run_experiments import run_all_experiments
     if timesteps is not None:
-        print(f"\n  Timesteps definidos para: {timesteps}")
+        logger.info(f"\n  Timesteps definidos para: {timesteps}")
     results = run_all_experiments(total_timesteps=timesteps)
     return results
 
@@ -196,7 +204,7 @@ Exemplos de uso:
     # Se nenhum argumento, mostra ajuda
     if not any([args.all, args.check, args.train, args.analyze, args.render]):
         parser.print_help()
-        print("\n⚠ Nenhuma ação especificada. Use --all para executar o pipeline completo.")
+        logger.info("\n⚠ Nenhuma ação especificada. Use --all para executar o pipeline completo.")
         return
     
     print("╔══════════════════════════════════════════════════════════════╗")
@@ -209,7 +217,7 @@ Exemplos de uso:
     if args.all or args.check:
         success = check_environment()
         if not success and args.all:
-            print("\n✗ Ambiente não passou na validação. Abortando.")
+            logger.info("\n✗ Ambiente não passou na validação. Abortando.")
             sys.exit(1)
     
     if args.all or args.train:
@@ -225,9 +233,9 @@ Exemplos de uso:
     minutes = int(elapsed // 60)
     seconds = int(elapsed % 60)
     
-    print(f"\n{'=' * 60}")
-    print(f"  Tempo total de execução: {minutes}m {seconds}s")
-    print(f"{'=' * 60}")
+    logger.info(f"\n{'=' * 60}")
+    logger.info(f"  Tempo total de execução: {minutes}m {seconds}s")
+    logger.info(f"{'=' * 60}")
 
 
 if __name__ == '__main__':
