@@ -116,7 +116,9 @@ O espaço discreto contém: (0) processar localmente; (1) enviar à nuvem; (2) a
 \subsection{Recompensa}
 A recompensa de uma tarefa executada combina um termo de prazo ponderado pela prioridade e penalidades normalizadas de custo e energia:
 \[
-R_t=w_lR_{\mathrm{prazo}}-w_cC_{\mathrm{nuvem}}-w_eE_{\mathrm{local}}+P_{\mathrm{descarte}}+P_{\mathrm{expiracao}}+P_{\mathrm{overflow}}.
+R_t=w_lR_{\mathrm{prazo}}-w_cC_{\mathrm{nuvem}}-w_eE
++P_{\mathrm{adiamento}}+P_{\mathrm{descarte}}+P_{\mathrm{expiracao}}
++P_{\mathrm{overflow}}+P_{\mathrm{esgotamento}}.
 \]
 Cumprir o prazo produz ganho entre 0,5 e 1,0 conforme a prioridade; atraso produz penalidade limitada e proporcional à prioridade. Adiar custa 0,1. Descarte, expiração, overflow e esgotamento de energia recebem penalidades explícitas. Todos os componentes são publicados no campo \texttt{info}, permitindo auditar o retorno.
 
@@ -156,7 +158,7 @@ O DQN superou a melhor baseline em 15,2\%. PPO e A2C também a superaram, respec
 \centering
 \caption{Curva média de recompensa durante o treinamento}
 \includegraphics[width=0.95\textwidth]{../results/plots/learning_curves_exp1_algorithms.png}
-\fonte{Média móvel e intervalo de confiança entre cinco sementes; elaboração própria (2026).}
+\fonte{Média móvel e faixa de $\pm 1$ desvio padrão entre cinco sementes; elaboração própria (2026).}
 \end{figure}
 
 As curvas mostram a evolução da recompensa observada durante o treino e sua variabilidade entre sementes. Elas complementam a avaliação final, realizada separadamente em cenários comuns e não vistos durante o treinamento.
@@ -179,6 +181,24 @@ O foco em latência aumentou o uso médio de nuvem de 11,9\% para 39,6\% e elevo
 
 \section{Análise de episódios e falhas}
 Nos três sucessos selecionados, o DQN obteve retornos entre 18,98 e 20,77, prazos entre 70,5\% e 76,0\%, nenhuma perda e nenhum overflow. Nos três piores episódios, o retorno ficou entre 0,27 e 1,28, com prazos entre 54,2\% e 63,6\%; um caso teve overflow. Isso mostra generalização imperfeita a workloads desfavoráveis. Na avaliação comparativa, a taxa de sucesso estrita foi 26\% para DQN, 19\% para A2C e 15\% para PPO.
+
+\begin{table}[H]
+\centering
+\caption{Episódios selecionados para análise de sucessos e falhas.}
+\begin{tabular}{rrlrrr}
+\toprule
+Semente & Semente de treino & Resultado & Retorno & Prazo & Perdas/overflow \\
+\midrule
+10017 & 0   & Sucesso & 20,77 & 70,5\% & 0,0\% / 0 \\
+10010 & 123 & Sucesso & 20,28 & 76,0\% & 0,0\% / 0 \\
+10016 & 0   & Sucesso & 18,98 & 73,0\% & 0,0\% / 0 \\
+10006 & 123 & Falha   & 0,27  & 61,1\% & 4,2\% / 1 \\
+10000 & 999 & Falha   & 0,92  & 63,6\% & 4,3\% / 0 \\
+10019 & 123 & Falha   & 1,28  & 54,2\% & 2,7\% / 0 \\
+\bottomrule
+\end{tabular}
+\fonte{Elaboração própria a partir das trajetórias de avaliação (2026).}
+\end{table}
 
 Na validação independente, o DQN obteve 11,27 $\pm$ 0,30 entre sementes de treino, contra 9,48 da FIFO. A diferença pareada média foi 1,79, com intervalo bootstrap de 95\% de 1,31 a 2,28; todas as cinco execuções do DQN superaram a FIFO. A taxa média de prazos foi 68,8\% e a taxa de sucesso estrita, 47\%.
 
