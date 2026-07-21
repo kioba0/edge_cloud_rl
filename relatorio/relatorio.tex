@@ -48,6 +48,7 @@
 \OnehalfSpacing
 
 \begin{document}
+\hypersetup{pageanchor=false}
 
 % -------------------------------------------------------------------
 % CAPA — identidade visual do relatório do Trabalho 3
@@ -74,25 +75,8 @@ Luiza Limoeiro
 {\normalsize Julho de 2026}
 \end{center}
 \clearpage
-
-% -------------------------------------------------------------------
-% RESUMOS
-% -------------------------------------------------------------------
-\begin{resumo}
-Este trabalho modela o escalonamento de tarefas em edge/cloud como um processo de decisão sequencial. Um ambiente próprio compatível com Gymnasium simula tarefas com prioridade e prazo, fila limitada, carga local, energia, latência e preço de nuvem variáveis. PPO, A2C e DQN foram treinados em cinco sementes e comparados com quatro baselines. O DQN obteve o melhor retorno canônico (12,73 $\pm$ 0,34 entre sementes), 15,2\% acima da melhor baseline. Experimentos de reward shaping demonstraram o compromisso entre cumprimento de prazo e custo.
-
-\vspace{\onelineskip}
-\noindent\textbf{Palavras-chave}: aprendizagem por reforço; escalonamento de tarefas; edge computing; cloud computing; Gymnasium.
-\end{resumo}
-
-\begin{resumo}[Abstract]
-\begin{otherlanguage*}{english}
-This work models edge/cloud task scheduling as a sequential decision-making process. A custom Gymnasium-compatible environment simulates prioritized tasks with deadlines, limited queues, local load, energy constraints, and variable cloud latency and price. PPO, A2C, and DQN were trained with five seeds and compared against four baselines. DQN achieved the best canonical return (12.73 $\pm$ 0.34 across seeds), outperforming the strongest baseline by 15.2\%. Reward-shaping experiments exposed the trade-off between deadline compliance and monetary cost.
-
-\vspace{\onelineskip}
-\noindent\textbf{Keywords}: reinforcement learning; task scheduling; edge computing; cloud computing; Gymnasium.
-\end{otherlanguage*}
-\end{resumo}
+\hypersetup{pageanchor=true}
+\setcounter{page}{1}
 
 % -------------------------------------------------------------------
 % SUMÁRIO
@@ -100,6 +84,8 @@ This work models edge/cloud task scheduling as a sequential decision-making proc
 \pdfbookmark[0]{\contentsname}{toc}
 \tableofcontents*
 \cleardoublepage
+\textual
+
 \section{Descrição do problema}
 Sistemas edge/cloud recebem tarefas continuamente e precisam decidir entre execução local, envio à nuvem, adiamento e descarte. A execução local evita custo monetário, mas consome energia e sofre com carga acumulada; a nuvem preserva recursos locais, porém adiciona latência e custo. Adiar pode permitir melhores condições futuras, mas reduz o prazo disponível. A decisão atual altera fila, recursos e oportunidades futuras.
 
